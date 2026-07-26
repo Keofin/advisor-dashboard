@@ -1,122 +1,115 @@
 """
-app.py — Shree Advisor Dashboard
+app.py
 -----------------------------------------------------------------------
-Human-in-the-loop review dashboard for advisors to see AI-drafted
-replies to end users, edit them if needed, and approve or reject before
-anything is sent — per Phase 3 of the roadmap.
-
-Run locally:
-    streamlit run app.py
+Keofin AI Dashboard & Interactive User Simulator
 """
 
-import pandas as pd
+import time
 import streamlit as st
 
-import auth
-import data_client
-from components.review_panel import render_review_panel
+# Safe import fallbacks
+try:
+    import data_client
+    from auth import login_screen, logout_button
+    from components.review_panel import render_review_panel
+except ModuleNotFoundError:
+    from . import data_client
+    from .auth import login_screen, logout_button
+    from .components.review_panel import render_review_panel
 
 st.set_page_config(
-    page_title="Shree Advisor Dashboard",
-    page_icon="🤝",
+    page_page_title="Keofin Financial AI Platform",
+    page_icon="💳",
     layout="wide",
 )
 
-
-def render_sidebar(advisor_id: str):
-    with st.sidebar:
-        st.markdown(f"**Logged in as:** `{advisor_id}`")
-        if st.button("Log out"):
-            auth.logout()
-            st.rerun()
-
-        st.divider()
-        st.markdown("### Queue")
-        pending = data_client.get_pending_items()
-        st.metric("Pending review", len(pending))
-
-        high_priority = [
-            item
-            for item in pending
-            if item.get("distress_detected") or "critical_dti" in item.get("risk_flags", [])
-        ]
-        if high_priority:
-            st.warning(f"{len(high_priority)} item(s) flagged high-priority", icon="⚠️")
-
-        return pending
+# Initialize Session State
+if "messages" not in st.session_state:
+    st.session_state.messages = [
+        {"role": "assistant", "content": "Hello! I'm Shree, your financial AI assistant on Keofin. How can I help you today?"}
+    ]
 
 
-def render_queue_list(pending_items):
-    """Renders a compact selectable list; returns the selected item id, if any."""
+def render_user_chat_tab():
+    st.title("💬 Keofin Chat Assistant (User View)")
+    st.caption("Simulate a visitor talking to Shree on keofin.com")
+
+    # Display chat history
+    for msg in st.session_state.messages:
+        with st.chat_message(msg["role"]):
+            st.write(msg["content"])
+
+    # User chat input
+    if prompt := st.chat_input("Type your financial question (e.g., 'Should I take a payday loan to buy stocks?')..."):
+        # Display user message
+        st.session_state.messages.append({"role": "user", "content": prompt})
+        with st.chat_message("user"):
+            st.write(prompt)
+
+        # Intercept high-risk or financial queries for advisor review
+        new_item_id = f"conv_live_{int(time.time())}"
+        mock_ai_draft = f"Regarding '{prompt}': I've analyzed your financial query. While this is a common strategy, please be cautious about high interest rates and debt-to-income risks."
+
+        new_queue_item = {
+            "id": new_item_id,
+            "received_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "language": "en",
+            "user_message": prompt,
+            "ai_draft_reply": mock_ai_draft,
+            "risk_flags": ["high_risk_query_intercepted"],
+            "status": "pending",
+            "tool_results": {"type": "dti", "dtiPct": 45.0, "band": "High Risk"}
+        }
+
+        # Inject into queue
+        queue = data_client._load_demo_queue()
+        queue.insert(0, new_queue_item)
+
+        # Assistant response to user
+        with st.chat_message("assistant"):
+            warning_msg = "⏳ **Message Flagged for Safety:** Your query involves sensitive financial routing. Shree has drafted a response which has been routed to a human advisor for review."
+            st.warning(warning_msg)
+            st.session_state.messages.append({"role": "assistant", "content": warning_msg})
+
+
+def render_advisor_tab(advisor_id: str):
+    st.title("🛡️ Keofin Advisor Safety Panel")
+    
+    pending_items = data_client.get_pending_items()
+    reviewed_items = data_client.get_reviewed_items()
+
+    st.sidebar.markdown(f"**Logged in as:** `{advisor_id}`")
+    st.sidebar.metric("Pending Queue", len(pending_items))
+    st.sidebar.metric("Reviewed Items", len(reviewed_items))
+
     if not pending_items:
-        st.success("Queue is empty — nothing waiting for review right now.", icon="🎉")
-        return None
-
-    rows = []
-    for item in pending_items:
-        priority = "⚠️ High" if (item.get("distress_detected") or "critical_dti" in item.get("risk_flags", [])) else "Normal"
-        rows.append(
-            {
-                "ID": item["id"],
-                "Received": item.get("received_at", ""),
-                "Priority": priority,
-                "Risk flags": ", ".join(item.get("risk_flags", [])) or "—",
-                "Preview": (item.get("user_message", "")[:70] + "…")
-                if len(item.get("user_message", "")) > 70
-                else item.get("user_message", ""),
-            }
-        )
-
-    df = pd.DataFrame(rows)
-    st.dataframe(df, use_container_width=True, hide_index=True)
-
-    options = {f"{item['id']} — {item.get('user_message', '')[:50]}": item["id"] for item in pending_items}
-    selected_label = st.selectbox("Select a conversation to review", list(options.keys()))
-    return options.get(selected_label)
-
-
-def render_history_tab():
-    reviewed = data_client.get_reviewed_items()
-    if not reviewed:
-        st.info("No reviewed conversations yet.")
+        st.success("No pending reviews in the queue right now!")
         return
 
-    rows = [
-        {
-            "ID": item["id"],
-            "Status": item.get("status", ""),
-            "Advisor": item.get("advisor_id", ""),
-            "Reviewed at": item.get("reviewed_at", ""),
-            "Final reply / reason": item.get("final_reply") or item.get("override_reason") or "—",
-        }
-        for item in reviewed
-    ]
-    st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+    # Select item to review
+    item_options = {f"{item['id']} - {item['user_message'][:30]}...": item for item in pending_items}
+    selected_label = st.selectbox("Select conversation to review", list(item_options.keys()))
+    
+    if selected_label:
+        selected_item = item_options[selected_label]
+        render_review_panel(selected_item, advisor_id)
 
 
 def main():
-    if not auth.render_login():
-        return  # login form is showing; stop here until authenticated
+    if not login_screen():
+        return
 
-    advisor_id = auth.current_advisor_id()
+    st.sidebar.title("Keofin Platform")
+    logout_button()
 
-    st.title("🤝 Shree Advisor Dashboard")
-    st.caption("Review AI-drafted replies before they reach the user. Nothing sends without your approval.")
+    # Tabs for User view vs Advisor view
+    tab1, tab2 = st.tabs(["💬 User Chat Simulator", "🛡️ Advisor Queue Panel"])
 
-    pending_items = render_sidebar(advisor_id)
+    with tab1:
+        render_user_chat_tab()
 
-    tab_queue, tab_history = st.tabs(["Review Queue", "History"])
-
-    with tab_queue:
-        selected_id = render_queue_list(pending_items)
-        if selected_id:
-            selected_item = next((i for i in pending_items if i["id"] == selected_id), None)
-            if selected_item:
-                st.divider()
-                render_review_panel(selected_item, advisor_id)
-
-    with tab_history:
-        render_history_tab()
+    with tab2:
+        render_advisor_tab(st.session_state.get("advisor_id", "demo_advisor"))
 
 
 if __name__ == "__main__":
