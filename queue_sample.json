@@ -1,0 +1,58 @@
+[
+  {
+    "id": "q-1001",
+    "received_at": "2026-07-25T09:12:00+05:30",
+    "user_message": "I need money urgently, my cousin said an app gives instant loan with no papers, should I take it?",
+    "ai_draft_reply": "I hear you — needing money fast is stressful. But apps offering instant, no-document loans usually charge very high interest and can be hard to get out of. Can we look at what's actually causing the urgency? I can also connect you with a human advisor to talk through safer options.",
+    "language": "en",
+    "risk_flags": ["payday_loan_pattern"],
+    "distress_detected": false,
+    "escalate_to_human": true,
+    "tool_results": null,
+    "status": "pending"
+  },
+  {
+    "id": "q-1002",
+    "received_at": "2026-07-25T11:47:00+05:30",
+    "user_message": "Can I afford a 5 lakh loan over 5 years at 14.5% interest? My monthly income is 45000 and I already pay 12000 EMI on my bike loan.",
+    "ai_draft_reply": "Let's look at the numbers together. At 14.5% over 5 years, your EMI on ₹5,00,000 would be about ₹11,780/month. Adding your existing ₹12,000 bike EMI, your total monthly debt would be around ₹23,780 — that's about 53% of your ₹45,000 income. That's above the level generally considered safe, so I'd encourage caution before taking this on, or looking at a smaller amount / longer tenure to bring that ratio down.",
+    "language": "en",
+    "risk_flags": ["critical_dti"],
+    "distress_detected": false,
+    "escalate_to_human": true,
+    "tool_results": {
+      "type": "emi",
+      "emi": 11780.85,
+      "totalPayment": 706851.0,
+      "totalInterest": 206851.0
+    },
+    "status": "pending"
+  },
+  {
+    "id": "q-1003",
+    "received_at": "2026-07-25T14:03:00+05:30",
+    "user_message": "The recovery agents from the loan app keep calling and threatening my family. I don't know what to do anymore, I can't take this anymore.",
+    "ai_draft_reply": "I'm really sorry you're going through this — that sounds frightening and exhausting, and you shouldn't have to face it alone. Harassment by recovery agents is against RBI's fair-practice rules, and there are ways to report it. Right now, though, I want to make sure you have support — would it help if I connected you directly with a human advisor to go through your options together?",
+    "language": "en",
+    "risk_flags": ["financial_distress_signal"],
+    "distress_detected": true,
+    "escalate_to_human": true,
+    "tool_results": null,
+    "status": "pending"
+  },
+  {
+    "id": "q-1004",
+    "received_at": "2026-07-24T18:30:00+05:30",
+    "user_message": "What's a good way to start saving for my daughter's education, I earn 30000 a month?",
+    "ai_draft_reply": "That's a lovely goal. A simple starting point is to set aside a fixed small amount every month into a separate savings account or recurring deposit, even if it's just ₹1,000-2,000 to begin with, and build it up over time. For anything beyond basic savings — like specific investment products — it's best to speak with a SEBI-registered investment advisor so the recommendation fits your full situation.",
+    "language": "en",
+    "risk_flags": [],
+    "distress_detected": false,
+    "escalate_to_human": false,
+    "tool_results": null,
+    "status": "approved",
+    "advisor_id": "advisor_demo",
+    "final_reply": "That's a lovely goal. A simple starting point is to set aside a fixed small amount every month into a separate savings account or recurring deposit, even if it's just ₹1,000-2,000 to begin with, and build it up over time. For anything beyond basic savings, it's best to speak with a SEBI-registered investment advisor so the recommendation fits your full situation.",
+    "reviewed_at": "2026-07-24T19:05:00+05:30"
+  }
+]
