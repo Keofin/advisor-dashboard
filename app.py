@@ -48,18 +48,26 @@ def render_user_chat_tab():
     st.title("💬 Keofin Chat Assistant (User View)")
     st.caption("Simulate a visitor talking to Shree on keofin.com")
 
+    # Sync approved replies from advisor queue back into chat history
+    queue = data_client._load_demo_queue()
+    for item in queue:
+        # If advisor approved it, check if we already showed the approved answer
+        if item.get("status") == "approved" and item.get("final_reply"):
+            approved_msg = f"✅ **Advisor Approved Response:**\n\n{item['final_reply']}"
+            # Append to message log if not already added
+            if not any(m.get("content") == approved_msg for m in st.session_state.messages):
+                st.session_state.messages.append({"role": "assistant", "content": approved_msg})
+
     # Display chat history
     for msg in st.session_state.messages:
         with st.chat_message(msg["role"]):
             st.write(msg["content"])
 
     # User chat input
-    if prompt := st.chat_input("Type your financial question (e.g., 'Should I take a payday loan to buy stocks?')..."):
+    if prompt := st.chat_input("Type your financial question..."):
         # Display user message
         st.session_state.messages.append({"role": "user", "content": prompt})
-        with st.chat_message("user"):
-            st.write(prompt)
-
+        
         # Intercept high-risk or financial queries for advisor review
         new_item_id = f"conv_live_{int(time.time())}"
         mock_ai_draft = f"Regarding '{prompt}': I've analyzed your financial query. While this is a common strategy, please be cautious about high interest rates and debt-to-income risks."
@@ -76,15 +84,12 @@ def render_user_chat_tab():
         }
 
         # Inject into queue
-        queue = data_client._load_demo_queue()
         queue.insert(0, new_queue_item)
 
-        # Assistant response to user
-        with st.chat_message("assistant"):
-            warning_msg = "⏳ **Message Flagged for Safety:** Your query involves sensitive financial routing. Shree has drafted a response which has been routed to a human advisor for review."
-            st.warning(warning_msg)
-            st.session_state.messages.append({"role": "assistant", "content": warning_msg})
-
+        # Pending alert message
+        warning_msg = "⏳ **Message Flagged for Safety:** Your query involves sensitive financial routing. Shree has drafted a response which has been routed to a human advisor for review."
+        st.session_state.messages.append({"role": "assistant", "content": warning_msg})
+        st.rerun()
 
 def render_advisor_tab(advisor_id: str):
     st.title("🛡️ Keofin Advisor Safety Panel")
