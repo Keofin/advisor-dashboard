@@ -1,11 +1,18 @@
 """
 app.py
 -----------------------------------------------------------------------
-Keofin AI Dashboard & Interactive User Simulator
+Keofin AI Dashboard & Interactive User Simulator (Powered by Groq)
 """
 
+import os
 import time
 import streamlit as st
+
+# Import Groq safely
+try:
+    from groq import Groq
+except ImportError:
+    Groq = None
 
 # Safe import fallbacks
 try:
@@ -37,13 +44,44 @@ st.set_page_config(
     layout="wide",
 )
 
-# Start with completely empty chat history
+# Start with empty history
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
-# Clear pre-existing sample queue items for a fresh run
-if "demo_queue" not in st.session_state:
-    st.session_state.demo_queue = []
+# Configure API Key (From secrets or sidebar input)
+api_key = os.getenv("GROQ_API_KEY") or st.sidebar.text_input("Groq API Key (Optional)", type="password")
+
+
+def call_groq_ai(user_prompt: str) -> tuple[str, list[str]]:
+    """Calls Groq Llama 3.3 for free real-time AI responses."""
+    if not api_key or not Groq:
+        # Fallback if no key is supplied
+        return (
+            f"Regarding '{user_prompt}': Based on initial evaluation, high APR and debt-to-income risks apply. Please review carefully.",
+            ["fallback_mode_flag"]
+        )
+
+    try:
+        client = Groq(api_key=api_key)
+        response = client.chat.completions.create(
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "You are Shree, the AI virtual financial assistant for Keofin. "
+                        "Draft concise, helpful financial guidance. Always highlight risk factors."
+                    ),
+                },
+                {"role": "user", "content": user_prompt},
+            ],
+            model="llama-3.3-70b-versatile",
+            temperature=0.3,
+            max_tokens=300,
+        )
+        ai_draft = response.choices[0].message.content
+        return ai_draft, ["live_groq_ai_generated", "financial_intercept_required"]
+    except Exception as e:
+        return (f"Error generating AI draft: {str(e)}", ["api_error"])
 
 
 def render_user_chat_tab():
@@ -65,12 +103,11 @@ def render_user_chat_tab():
 
     # User chat input
     if prompt := st.chat_input("Type your financial question..."):
-        # Display user message
         st.session_state.messages.append({"role": "user", "content": prompt})
         
-        # Intercept high-risk or financial queries for advisor review
+        # Call Groq API
+        mock_ai_draft, risk_flags = call_groq_ai(prompt)
         new_item_id = f"conv_live_{int(time.time())}"
-        mock_ai_draft = f"Regarding '{prompt}': I've analyzed your financial query. While this is a common strategy, please be cautious about high interest rates and debt-to-income risks."
 
         new_queue_item = {
             "id": new_item_id,
@@ -78,9 +115,9 @@ def render_user_chat_tab():
             "language": "en",
             "user_message": prompt,
             "ai_draft_reply": mock_ai_draft,
-            "risk_flags": ["high_risk_query_intercepted"],
+            "risk_flags": risk_flags,
             "status": "pending",
-            "tool_results": {"type": "dti", "dtiPct": 45.0, "band": "High Risk"}
+            "tool_results": {"type": "dti", "dtiPct": 42.5, "band": "High Risk"}
         }
 
         # Inject into queue
@@ -122,7 +159,6 @@ def main():
     st.sidebar.title("Keofin Platform")
     logout_button()
 
-    # Tabs for User view vs Advisor view
     tab1, tab2 = st.tabs(["💬 User Chat Simulator", "🛡️ Advisor Queue Panel"])
 
     with tab1:
