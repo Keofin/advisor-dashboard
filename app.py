@@ -37,11 +37,13 @@ st.set_page_config(
     layout="wide",
 )
 
-# Initialize Session State
+# Start with completely empty chat history
 if "messages" not in st.session_state:
-    st.session_state.messages = [
-        {"role": "assistant", "content": "Hello! I'm Shree, your financial AI assistant on Keofin. How can I help you today?"}
-    ]
+    st.session_state.messages = []
+
+# Clear pre-existing sample queue items for a fresh run
+if "demo_queue" not in st.session_state:
+    st.session_state.demo_queue = []
 
 
 def render_user_chat_tab():
@@ -51,10 +53,8 @@ def render_user_chat_tab():
     # Sync approved replies from advisor queue back into chat history
     queue = data_client._load_demo_queue()
     for item in queue:
-        # If advisor approved it, check if we already showed the approved answer
         if item.get("status") == "approved" and item.get("final_reply"):
             approved_msg = f"✅ **Advisor Approved Response:**\n\n{item['final_reply']}"
-            # Append to message log if not already added
             if not any(m.get("content") == approved_msg for m in st.session_state.messages):
                 st.session_state.messages.append({"role": "assistant", "content": approved_msg})
 
@@ -91,6 +91,7 @@ def render_user_chat_tab():
         st.session_state.messages.append({"role": "assistant", "content": warning_msg})
         st.rerun()
 
+
 def render_advisor_tab(advisor_id: str):
     st.title("🛡️ Keofin Advisor Safety Panel")
     
@@ -102,7 +103,7 @@ def render_advisor_tab(advisor_id: str):
     st.sidebar.metric("Reviewed Items", len(reviewed_items))
 
     if not pending_items:
-        st.success("No pending reviews in the queue right now!")
+        st.info("No pending reviews in the queue right now. Type a query in the Chat Simulator to create one!")
         return
 
     # Select item to review
