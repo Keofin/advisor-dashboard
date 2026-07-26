@@ -24,7 +24,15 @@ def get_reviewed_items() -> list:
     return [item for item in queue if item.get("status") in ["approved", "edited", "rejected"]]
 
 
-def submit_review(item_id: str, action: str, advisor_id: str = "demo", final_reply: str = None, edited: bool = False) -> bool:
+def submit_review(
+    item_id: str,
+    action: str,
+    advisor_id: str = "demo",
+    final_reply: str = None,
+    edited: bool = False,
+    override_reason: str = None,
+    **kwargs
+) -> bool:
     """Updates queue status when an advisor approves, edits, or rejects an item."""
     queue = _load_demo_queue()
     status_map = {
@@ -39,11 +47,13 @@ def submit_review(item_id: str, action: str, advisor_id: str = "demo", final_rep
             item["status"] = new_status
             if final_reply is not None:
                 item["final_reply"] = final_reply
+            if override_reason:
+                item["override_reason"] = override_reason
             item["reviewed_by"] = advisor_id
             return True
     return False
 
 
-def update_item_status(item_id: str, new_status: str, final_reply: str = None, advisor_id: str = "demo") -> bool:
+def update_item_status(item_id: str, new_status: str, final_reply: str = None, advisor_id: str = "demo", **kwargs) -> bool:
     """Legacy alias redirecting to submit_review."""
-    return submit_review(item_id=item_id, action=new_status, advisor_id=advisor_id, final_reply=final_reply)
+    return submit_review(item_id=item_id, action=new_status, advisor_id=advisor_id, final_reply=final_reply, **kwargs)
